@@ -1,8 +1,8 @@
 # Azure AKS deployment
 
-This deployment keeps the Hani application and PostgreSQL on private VNet addresses. AKS has a **public Entra-authenticated API endpoint** so the GitHub Actions OIDC identity can deploy; local accounts are disabled and the app itself is not exposed with an Ingress or public Service. Users access the UI with `kubectl port-forward`.
+The Hani web UI is public at <https://hani-gppk4q.eastasia.cloudapp.azure.com> with a Let's Encrypt TLS certificate and HTTP-to-HTTPS redirection. Only the Traefik ingress is public; the web and API Services and PostgreSQL remain private. AKS has a separate **public Entra-authenticated API endpoint** so GitHub Actions can deploy; local accounts are disabled.
 
-The Terraform setup creates a separate resource group, VNet/subnets, private PostgreSQL Flexible Server, Basic ACR, one-node AKS cluster, and a branch-scoped GitHub OIDC identity. The AKS node pool can scale from one to two nodes. B-series SKUs are intentionally not used for a system node pool.
+The Terraform setup creates a separate resource group, VNet/subnets, private PostgreSQL Flexible Server, Basic ACR, one-node AKS cluster, and a branch-scoped GitHub OIDC identity. The AKS node pool can scale from one to two nodes. B-series SKUs are intentionally not used for a system node pool. A public load-balancer IP for HTTPS ingress adds ongoing networking charges; check Azure Cost Management for current totals.
 
 ## Cost and quota gate
 
@@ -58,6 +58,18 @@ kubectl --kubeconfig $kubeconfig apply -f ..\kubernetes\namespace.yaml
 
 The GitHub deployment identity has AKS RBAC Admin only within the existing `hani` namespace; it cannot create namespaces or administer the rest of the cluster.
 
+Install the Helm CLI on the operator computer using the [official Helm installation guide](https://helm.sh/docs/intro/install/), then verify it with `helm version`. Install the ingress controller and certificate manager once. These cluster-level components are installed by the operator identity; GitHub Actions remains scoped to `hani`. From `infra\terraform`:
+
+```powershell
+helm repo add traefik https://traefik.github.io/charts
+helm repo add jetstack https://charts.jetstack.io
+helm repo update
+helm upgrade --install traefik traefik/traefik --namespace hani --kubeconfig $kubeconfig --version 43.4.0 --values ..\helm\traefik-values.yaml --wait
+helm upgrade --install cert-manager jetstack/cert-manager --namespace cert-manager --create-namespace --kubeconfig $kubeconfig --version v1.22.0 --set crds.enabled=true --wait
+```
+
+The DNS label and hostname in `infra\helm\traefik-values.yaml` and the Kubernetes manifests are specific to this Azure deployment. For a new environment, choose an unused Azure DNS label and update those files together.
+
 Add the Terraform output values to the GitHub repository as Actions secrets without displaying them in the terminal:
 
 ```powershell
@@ -90,16 +102,21 @@ Protect `main` with a required pull-request review before enabling automatic dep
 
 Keep the GitHub Actions runtime secrets private. Kubernetes Secrets are base64 encoded, not encrypted application-level vaults; Azure encrypts managed disks at rest. The OIDC deployment identity has cluster-user access to authenticate and AKS RBAC Admin only within the `hani` namespace. Review/branch-protect the `main` branch and remove or rotate access if a runner or repository is compromised.
 
-## Access the private application
+## Access the public application
 
-Install `kubectl` and `kubelogin` if necessary, then run:
+Open <https://hani-gppk4q.eastasia.cloudapp.azure.com>. Verify certificate status with:
 
 ```powershell
 Set-Location infra\terraform
 $kubeconfig = Join-Path $HOME ".kube\hani-aks-config"
 az aks get-credentials --resource-group (terraform output -raw resource_group_name) --name (terraform output -raw aks_cluster_name) --file $kubeconfig --overwrite-existing
 kubelogin convert-kubeconfig --kubeconfig $kubeconfig -l azurecli
-kubectl --kubeconfig $kubeconfig get pods --namespace hani
+kubectl --kubeconfig $kubeconfig get pods,ingress,certificates --namespace hani
+```
+
+For private troubleshooting without the public URL:
+
+```powershell
 kubectl --kubeconfig $kubeconfig port-forward --namespace hani service/web 8080:80
 ```
 

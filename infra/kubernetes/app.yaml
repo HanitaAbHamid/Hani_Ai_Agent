@@ -5,7 +5,7 @@ metadata:
   namespace: hani
 data:
   ALLOW_REGISTRATION: "true"
-  FRONTEND_ORIGIN: "http://localhost:8080"
+  FRONTEND_ORIGIN: "https://hani-gppk4q.eastasia.cloudapp.azure.com"
   REQUEST_TIMEOUT_SECONDS: "15"
 ---
 apiVersion: apps/v1

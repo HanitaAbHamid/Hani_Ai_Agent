@@ -156,6 +156,9 @@ jobs:
             -e "s|__ACR_LOGIN_SERVER__|${AZURE_ACR_LOGIN_SERVER}|g" \
             -e "s|__IMAGE_TAG__|${IMAGE_TAG}|g" \
             infra/kubernetes/app.yaml | kubectl apply -f -
+          kubectl apply -f infra/kubernetes/tls.yaml
+          kubectl wait --for=condition=Ready certificate/hani-web-tls --namespace hani --timeout=10m
+          kubectl apply -f infra/kubernetes/ingress.yaml
           kubectl create secret generic hani-runtime --namespace hani \
             --from-literal="DATABASE_URL=${HANI_DATABASE_URL}" \
             --from-literal="JWT_SECRET=${HANI_JWT_SECRET}" \
@@ -171,4 +174,4 @@ jobs:
         run: |
           kubectl rollout status deployment/hani-api --namespace hani --timeout=5m
           kubectl rollout status deployment/hani-web --namespace hani --timeout=5m
-          kubectl get deployments,services,hpa --namespace hani
+          kubectl get deployments,services,hpa,ingress,certificates --namespace hani
