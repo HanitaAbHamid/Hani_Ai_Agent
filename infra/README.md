@@ -46,7 +46,19 @@ Do not run `terraform apply` until the user has reviewed and approved the exact 
 terraform apply hani.tfplan
 ```
 
-Terraform creates generated application secrets and includes them in its local state. From `infra\terraform`, add the output values to the GitHub repository as Actions secrets without displaying them in the terminal:
+Terraform creates generated application secrets and includes them in its local state. Before the first pipeline deployment, bootstrap the app namespace once using your operator identity. From `infra\terraform`:
+
+```powershell
+Set-Location infra\terraform
+$kubeconfig = Join-Path $HOME ".kube\hani-aks-config"
+az aks get-credentials --resource-group (terraform output -raw resource_group_name) --name (terraform output -raw aks_cluster_name) --file $kubeconfig --overwrite-existing
+kubelogin convert-kubeconfig --kubeconfig $kubeconfig -l azurecli
+kubectl --kubeconfig $kubeconfig apply -f ..\kubernetes\namespace.yaml
+```
+
+The GitHub deployment identity has AKS RBAC Admin only within the existing `hani` namespace; it cannot create namespaces or administer the rest of the cluster.
+
+Add the Terraform output values to the GitHub repository as Actions secrets without displaying them in the terminal:
 
 ```powershell
 terraform output -raw database_url | gh secret set HANI_DATABASE_URL --repo HanitaAbHamid/Hani_Ai_Agent
@@ -76,17 +88,19 @@ Protect `main` with a required pull-request review before enabling automatic dep
 
 `.github/workflows/ci-cd.yml` runs Python tests, frontend build and npm audit, and builds both container images on pull requests. After a successful push to `main`, it authenticates to Azure using GitHub OIDC (no client secret), pushes immutable SHA-tagged images to ACR, applies the Kubernetes manifests and runtime Secret, and waits for both rollouts.
 
-Keep the GitHub Actions runtime secrets private. Kubernetes Secrets are base64 encoded, not encrypted application-level vaults; Azure encrypts managed disks at rest. The OIDC deployment identity has cluster-level AKS RBAC Admin to deploy the namespace and runtime Secret. Review/branch-protect the `main` branch and remove or rotate access if a runner or repository is compromised.
+Keep the GitHub Actions runtime secrets private. Kubernetes Secrets are base64 encoded, not encrypted application-level vaults; Azure encrypts managed disks at rest. The OIDC deployment identity has cluster-user access to authenticate and AKS RBAC Admin only within the `hani` namespace. Review/branch-protect the `main` branch and remove or rotate access if a runner or repository is compromised.
 
 ## Access the private application
 
 Install `kubectl` and `kubelogin` if necessary, then run:
 
 ```powershell
-az aks get-credentials --resource-group (terraform output -raw resource_group_name) --name (terraform output -raw aks_cluster_name)
-kubelogin convert-kubeconfig -l azurecli
-kubectl get pods --namespace hani
-kubectl port-forward --namespace hani service/web 8080:80
+Set-Location infra\terraform
+$kubeconfig = Join-Path $HOME ".kube\hani-aks-config"
+az aks get-credentials --resource-group (terraform output -raw resource_group_name) --name (terraform output -raw aks_cluster_name) --file $kubeconfig --overwrite-existing
+kubelogin convert-kubeconfig --kubeconfig $kubeconfig -l azurecli
+kubectl --kubeconfig $kubeconfig get pods --namespace hani
+kubectl --kubeconfig $kubeconfig port-forward --namespace hani service/web 8080:80
 ```
 
 Open <http://localhost:8080>. Keep the port-forward terminal open. Stop it with `Ctrl+C`.

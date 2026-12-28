@@ -1,11 +1,4 @@
 apiVersion: v1
-kind: Namespace
-metadata:
-  name: hani
-  labels:
-    app.kubernetes.io/part-of: hani-ai-agent
----
-apiVersion: v1
 kind: ConfigMap
 metadata:
   name: hani-api-config

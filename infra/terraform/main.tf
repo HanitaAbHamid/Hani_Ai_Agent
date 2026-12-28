@@ -121,7 +121,7 @@ resource "azurerm_role_assignment" "github_aks_user" {
 }
 
 resource "azurerm_role_assignment" "github_aks_admin" {
-  scope                = module.aks.cluster_id
+  scope                = "${module.aks.cluster_id}/namespaces/hani"
   role_definition_name = "Azure Kubernetes Service RBAC Admin"
   principal_id         = azurerm_user_assigned_identity.github_actions.principal_id
   principal_type       = "ServicePrincipal"
@@ -136,7 +136,7 @@ resource "azurerm_role_assignment" "operator_aks_user" {
 
 resource "azurerm_role_assignment" "operator_aks_admin" {
   scope                = module.aks.cluster_id
-  role_definition_name = "Azure Kubernetes Service RBAC Admin"
+  role_definition_name = "Azure Kubernetes Service RBAC Cluster Admin"
   principal_id         = var.operator_object_id
   principal_type       = "User"
 }

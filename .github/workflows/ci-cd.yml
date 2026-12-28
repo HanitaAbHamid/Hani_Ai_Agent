@@ -137,7 +137,7 @@ jobs:
             --overwrite-existing
           kubelogin convert-kubeconfig -l azurecli
 
-      - name: Apply namespace and application configuration
+      - name: Apply application configuration
         env:
           IMAGE_TAG: ${{ github.sha }}
           HANI_DATABASE_URL: ${{ secrets.HANI_DATABASE_URL }}
