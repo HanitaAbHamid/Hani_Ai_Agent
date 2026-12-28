@@ -1,0 +1,8 @@
+subscription_id    = "00000000-0000-0000-0000-000000000000"
+tenant_id          = "00000000-0000-0000-0000-000000000000"
+operator_object_id = "00000000-0000-0000-0000-000000000000"
+bootstrap_email    = "you@example.com"
+
+# East Asia is required for the currently eligible AKS system node in this subscription.
+location = "eastasia"
+environment = "dev"

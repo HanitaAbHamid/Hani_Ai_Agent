@@ -6,3 +6,12 @@ __pycache__/
 *.db
 frontend/node_modules/
 frontend/dist/
+
+# Terraform state and generated plans contain infrastructure details and secrets.
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+crash.log

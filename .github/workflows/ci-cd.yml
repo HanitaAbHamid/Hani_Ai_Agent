@@ -1,0 +1,174 @@
+name: Hani CI and Azure deployment
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test and build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies
+        run: python -m pip install -r backend/requirements.txt
+
+      - name: Compile and test backend
+        working-directory: backend
+        run: |
+          python -m compileall -q app tests
+          python -m unittest discover -s tests -v
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Audit frontend dependencies
+        working-directory: frontend
+        run: npm audit --audit-level=moderate
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+      - name: Build backend container
+        run: docker build --file backend/Dockerfile --tag hani-api:ci backend
+
+      - name: Build frontend container
+        run: docker build --file frontend/Dockerfile --tag hani-web:ci frontend
+
+  deploy:
+    name: Publish and deploy to AKS
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: hani-aks-dev
+      cancel-in-progress: false
+    env:
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      AZURE_AKS_NAME: ${{ vars.AZURE_AKS_NAME }}
+      AZURE_ACR_NAME: ${{ vars.AZURE_ACR_NAME }}
+      AZURE_ACR_LOGIN_SERVER: ${{ vars.AZURE_ACR_LOGIN_SERVER }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate deployment configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in AZURE_SUBSCRIPTION_ID AZURE_TENANT_ID AZURE_CLIENT_ID AZURE_RESOURCE_GROUP AZURE_AKS_NAME AZURE_ACR_NAME AZURE_ACR_LOGIN_SERVER; do
+            if [ -z "${!name}" ]; then
+              echo "Missing GitHub repository variable: $name"
+              exit 1
+            fi
+          done
+          for name in HANI_DATABASE_URL HANI_JWT_SECRET HANI_CREDENTIAL_ENCRYPTION_KEY HANI_BOOTSTRAP_EMAIL HANI_BOOTSTRAP_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "Missing GitHub repository secret: $name"
+              exit 1
+            fi
+          done
+        env:
+          HANI_DATABASE_URL: ${{ secrets.HANI_DATABASE_URL }}
+          HANI_JWT_SECRET: ${{ secrets.HANI_JWT_SECRET }}
+          HANI_CREDENTIAL_ENCRYPTION_KEY: ${{ secrets.HANI_CREDENTIAL_ENCRYPTION_KEY }}
+          HANI_BOOTSTRAP_EMAIL: ${{ secrets.HANI_BOOTSTRAP_EMAIL }}
+          HANI_BOOTSTRAP_PASSWORD: ${{ secrets.HANI_BOOTSTRAP_PASSWORD }}
+
+      - name: Sign in to Azure with GitHub OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign in to Azure Container Registry
+        run: az acr login --name "$AZURE_ACR_NAME"
+
+      - name: Build and push immutable images
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker buildx build --platform linux/amd64 --push \
+            --tag "$AZURE_ACR_LOGIN_SERVER/hani-api:$IMAGE_TAG" backend
+          docker buildx build --platform linux/amd64 --push \
+            --tag "$AZURE_ACR_LOGIN_SERVER/hani-web:$IMAGE_TAG" frontend
+
+      - name: Install kubectl and kubelogin
+        run: az aks install-cli
+
+      - name: Get Entra-authenticated AKS credentials
+        run: |
+          az aks get-credentials \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --name "$AZURE_AKS_NAME" \
+            --overwrite-existing
+          kubelogin convert-kubeconfig -l azurecli
+
+      - name: Apply namespace and application configuration
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+          HANI_DATABASE_URL: ${{ secrets.HANI_DATABASE_URL }}
+          HANI_JWT_SECRET: ${{ secrets.HANI_JWT_SECRET }}
+          HANI_CREDENTIAL_ENCRYPTION_KEY: ${{ secrets.HANI_CREDENTIAL_ENCRYPTION_KEY }}
+          HANI_BOOTSTRAP_EMAIL: ${{ secrets.HANI_BOOTSTRAP_EMAIL }}
+          HANI_BOOTSTRAP_PASSWORD: ${{ secrets.HANI_BOOTSTRAP_PASSWORD }}
+          HANI_AI_PROVIDER_BASE_URL: ${{ secrets.HANI_AI_PROVIDER_BASE_URL }}
+          HANI_AI_PROVIDER_API_KEY: ${{ secrets.HANI_AI_PROVIDER_API_KEY }}
+          HANI_AI_MODEL: ${{ secrets.HANI_AI_MODEL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          kubectl apply -f infra/kubernetes/app.yaml --dry-run=client >/dev/null
+          sed \
+            -e "s|__ACR_LOGIN_SERVER__|${AZURE_ACR_LOGIN_SERVER}|g" \
+            -e "s|__IMAGE_TAG__|${IMAGE_TAG}|g" \
+            infra/kubernetes/app.yaml | kubectl apply -f -
+          kubectl create secret generic hani-runtime --namespace hani \
+            --from-literal="DATABASE_URL=${HANI_DATABASE_URL}" \
+            --from-literal="JWT_SECRET=${HANI_JWT_SECRET}" \
+            --from-literal="CREDENTIAL_ENCRYPTION_KEY=${HANI_CREDENTIAL_ENCRYPTION_KEY}" \
+            --from-literal="BOOTSTRAP_EMAIL=${HANI_BOOTSTRAP_EMAIL}" \
+            --from-literal="BOOTSTRAP_PASSWORD=${HANI_BOOTSTRAP_PASSWORD}" \
+            --from-literal="AI_PROVIDER_BASE_URL=${HANI_AI_PROVIDER_BASE_URL:-}" \
+            --from-literal="AI_PROVIDER_API_KEY=${HANI_AI_PROVIDER_API_KEY:-}" \
+            --from-literal="AI_MODEL=${HANI_AI_MODEL:-}" \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Wait for workloads to become healthy
+        run: |
+          kubectl rollout status deployment/hani-api --namespace hani --timeout=5m
+          kubectl rollout status deployment/hani-web --namespace hani --timeout=5m
+          kubectl get deployments,services,hpa --namespace hani
