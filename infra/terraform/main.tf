@@ -1,4 +1,6 @@
 locals {
+  github_owner     = split("/", var.github_repository)[0]
+  github_repo_name = split("/", var.github_repository)[1]
   common_tags = {
     Application = "Hani AI Agent"
     Environment = var.environment
@@ -101,7 +103,7 @@ resource "azurerm_federated_identity_credential" "github_actions" {
   parent_id           = azurerm_user_assigned_identity.github_actions.id
   audience            = ["api://AzureADTokenExchange"]
   issuer              = "https://token.actions.githubusercontent.com"
-  subject             = "repo:${var.github_repository}:ref:refs/heads/${var.github_branch}"
+  subject             = "repo:${local.github_owner}@${var.github_owner_id}/${local.github_repo_name}@${var.github_repository_id}:ref:refs/heads/${var.github_branch}"
 }
 
 resource "azurerm_role_assignment" "github_acr_push" {

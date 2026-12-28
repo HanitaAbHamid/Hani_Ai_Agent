@@ -19,6 +19,18 @@ variable "github_repository" {
   default     = "HanitaAbHamid/Hani_Ai_Agent"
 }
 
+variable "github_owner_id" {
+  description = "Numeric GitHub owner ID used in the repository's immutable OIDC subject."
+  type        = string
+  default     = "49668155"
+}
+
+variable "github_repository_id" {
+  description = "Numeric GitHub repository ID used in its immutable OIDC subject."
+  type        = string
+  default     = "1513531371"
+}
+
 variable "github_branch" {
   description = "Only this branch can exchange a GitHub OIDC token for the deployment identity."
   type        = string
