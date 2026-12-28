@@ -111,13 +111,15 @@ spec:
         app.kubernetes.io/part-of: hani-ai-agent
     spec:
       automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 101
       containers:
         - name: web
           image: __ACR_LOGIN_SERVER__/hani-web:__IMAGE_TAG__
           imagePullPolicy: Always
           ports:
             - name: http
-              containerPort: 80
+              containerPort: 8080
           resources:
             requests:
               cpu: 50m
@@ -137,9 +139,18 @@ spec:
             periodSeconds: 20
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 101
+            runAsGroup: 101
             capabilities:
               drop: ["ALL"]
-              add: ["NET_BIND_SERVICE"]
+          volumeMounts:
+            - name: nginx-tmp
+              mountPath: /tmp
+      volumes:
+        - name: nginx-tmp
+          emptyDir: {}
       terminationGracePeriodSeconds: 20
 ---
 apiVersion: v1
