@@ -10,8 +10,14 @@ os.environ.setdefault(
 os.environ.setdefault("INTEGRATION_ALLOWED_HOSTS", "jenkins.test")
 
 import httpx
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
+from app import main
 from app.config import get_settings
+from app.database import Base, get_db
 from app.integrations.jenkins import JenkinsAdapter
 from app.security import decrypt_credentials, encrypt_credentials, hash_password, verify_password
 
@@ -27,6 +33,67 @@ class SecurityTests(unittest.TestCase):
         stored = hash_password("correct horse battery staple")
         self.assertTrue(verify_password("correct horse battery staple", stored))
         self.assertFalse(verify_password("wrong password", stored))
+
+
+class RegistrationApiTests(unittest.TestCase):
+    def setUp(self):
+        self.previous_registration_setting = main.settings.allow_registration
+        main.settings.allow_registration = True
+        self.engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        Base.metadata.create_all(self.engine)
+        test_session = sessionmaker(bind=self.engine, autoflush=False, expire_on_commit=False)
+
+        def override_get_db():
+            db = test_session()
+            try:
+                yield db
+            finally:
+                db.close()
+
+        main.app.dependency_overrides[get_db] = override_get_db
+        self.client = TestClient(main.app)
+
+    def tearDown(self):
+        self.client.close()
+        main.app.dependency_overrides.clear()
+        main.settings.allow_registration = self.previous_registration_setting
+        self.engine.dispose()
+
+    def test_new_user_can_register_and_sign_in(self):
+        self.assertTrue(self.client.get("/auth/config").json()["registration_enabled"])
+        registration = self.client.post(
+            "/auth/register",
+            json={"email": "new-user@example.test", "password": "test-only-strong-password"},
+        )
+        self.assertEqual(registration.status_code, 201, registration.text)
+        self.assertEqual(registration.json()["email"], "new-user@example.test")
+
+        headers = {"Authorization": f"Bearer {registration.json()['access_token']}"}
+        profile = self.client.get("/auth/me", headers=headers)
+        self.assertEqual(profile.status_code, 200)
+        self.assertEqual(profile.json()["role"], "user")
+
+        login = self.client.post(
+            "/auth/login",
+            json={"email": "new-user@example.test", "password": "test-only-strong-password"},
+        )
+        self.assertEqual(login.status_code, 200, login.text)
+
+    def test_registration_rejects_duplicate_email_and_short_password(self):
+        payload = {"email": "new-user@example.test", "password": "test-only-strong-password"}
+        self.assertEqual(self.client.post("/auth/register", json=payload).status_code, 201)
+        self.assertEqual(self.client.post("/auth/register", json=payload).status_code, 409)
+        self.assertEqual(
+            self.client.post(
+                "/auth/register",
+                json={"email": "another@example.test", "password": "short"},
+            ).status_code,
+            422,
+        )
 
 
 class JenkinsAdapterTests(unittest.IsolatedAsyncioTestCase):
