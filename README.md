@@ -126,6 +126,19 @@ Jenkins connections require HTTPS and must match an explicitly permitted hostnam
 
 GitHub connections use the fixed `api.github.com` endpoint.
 
+### Optional AI Chat Provider
+
+Chat requires an OpenAI-compatible provider. For local Docker Compose, configure `AI_PROVIDER_BASE_URL`, `AI_PROVIDER_API_KEY`, and `AI_MODEL` in `.env`. For the AKS deployment, configure the corresponding `HANI_AI_PROVIDER_BASE_URL`, `HANI_AI_PROVIDER_API_KEY`, and `HANI_AI_MODEL` GitHub Actions secrets in repository settings; do not commit API keys.
+
+For Google Gemini, use this OpenAI-compatible configuration:
+
+```text
+AI_PROVIDER_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+AI_MODEL=gemini-2.5-flash
+```
+
+Use a Gemini API key for `AI_PROVIDER_API_KEY`. The AKS deployment workflow applies updated GitHub secrets on its next successful deployment.
+
 ### 4. Start the Application
 
 Build and launch the application using Docker Compose:
