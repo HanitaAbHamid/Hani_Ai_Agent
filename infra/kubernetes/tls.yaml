@@ -24,4 +24,4 @@ spec:
     name: letsencrypt-prod
     kind: Issuer
   dnsNames:
-    - hani-gppk4q.eastasia.cloudapp.azure.com
+    - hani-gppk4q-jp.japaneast.cloudapp.azure.com

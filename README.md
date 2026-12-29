@@ -13,7 +13,7 @@ Agent Mode is the primary operational workspace. All controlled writes require e
 
 The platform follows a security-first approach, prioritizing credential protection, least-privilege access, operation authorization, and auditability.
 
-Live Demo: https://hani-gppk4q.eastasia.cloudapp.azure.com/
+Live Demo: https://hani-gppk4q-jp.japaneast.cloudapp.azure.com/
 ---
 
 ## Key Features

@@ -1,6 +1,6 @@
 # Azure AKS deployment
 
-The Hani web UI is public at <https://hani-gppk4q.eastasia.cloudapp.azure.com> with a Let's Encrypt TLS certificate and HTTP-to-HTTPS redirection. Only the Traefik ingress is public; the web and API Services and PostgreSQL remain private. AKS has a separate **public Entra-authenticated API endpoint** so GitHub Actions can deploy; local accounts are disabled.
+The Japan East Hani web UI is public at <https://hani-gppk4q-jp.japaneast.cloudapp.azure.com> with a Let's Encrypt TLS certificate and HTTP-to-HTTPS redirection. Only the Traefik ingress is public; the web and API Services and PostgreSQL remain private. AKS has a separate **public Entra-authenticated API endpoint** so GitHub Actions can deploy; local accounts are disabled. East Asia remains available for rollback.
 
 The Terraform setup creates a separate resource group, VNet/subnets, private PostgreSQL Flexible Server, Basic ACR, one-node AKS cluster, and a branch-scoped GitHub OIDC identity. The AKS node pool can scale from one to two nodes. B-series SKUs are intentionally not used for a system node pool. A public load-balancer IP for HTTPS ingress adds ongoing networking charges; check Azure Cost Management for current totals.
 
@@ -37,6 +37,12 @@ terraform show hani.tfplan
 ```
 
 Inspect every resource and any replacements or deletions. The plan stores generated passwords and encryption keys in local Terraform state/plan files. Keep those files on a trusted, encrypted device; never upload or commit them. Applying is a separate, explicit step and must only be done after reviewing the plan and billing.
+
+## Regional migration
+
+Do not change `location` in the live Terraform state to move regions: AKS and PostgreSQL are regional resources, and Terraform may replace them. The separate [Japan East compute stack](./terraform/aks-japan/) creates a new AKS cluster and VNet, peers that VNet to the existing East Asia VNet, links the existing PostgreSQL private DNS zone, and reuses the existing private database and ACR. Its address range must not overlap the current VNet. Cross-region peering adds network latency and data-transfer charges.
+
+The Japan plan is create-only; it does not migrate or replace the existing database. Do not apply it until the exact plan, subscription quota, and cost are reviewed and approved. After approval, bootstrap the new cluster, install ingress and certificate services, deploy and test the app, and update the GitHub deployment settings and regional hostname. Keep East Asia available for rollback. Do not destroy the existing Terraform stack during cleanup because it also owns the database and registry; remove only reviewed resources after cutover approval.
 
 ## Provisioning after plan approval
 
@@ -104,7 +110,7 @@ Keep the GitHub Actions runtime secrets private. Kubernetes Secrets are base64 e
 
 ## Access the public application
 
-Open <https://hani-gppk4q.eastasia.cloudapp.azure.com>. Verify certificate status with:
+Open <https://hani-gppk4q-jp.japaneast.cloudapp.azure.com>. Verify certificate status with:
 
 ```powershell
 Set-Location infra\terraform

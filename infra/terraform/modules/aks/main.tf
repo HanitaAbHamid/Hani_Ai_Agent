@@ -23,6 +23,7 @@ resource "azurerm_kubernetes_cluster" "main" {
     max_count            = 2
     os_disk_size_gb      = 64
     os_disk_type         = "Managed"
+    zones                = var.zones
     vnet_subnet_id       = var.subnet_id
     max_pods             = 30
     type                 = "VirtualMachineScaleSets"

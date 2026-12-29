@@ -60,6 +60,12 @@ variable "aks_vm_size" {
   default     = "Standard_D2as_v4"
 }
 
+variable "aks_zones" {
+  description = "Optional availability zones for the AKS system node pool."
+  type        = list(string)
+  default     = null
+}
+
 variable "bootstrap_email" {
   description = "Email for the initial Hani administrator account."
   type        = string

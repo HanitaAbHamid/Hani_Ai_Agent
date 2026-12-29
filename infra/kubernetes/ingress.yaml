@@ -9,10 +9,10 @@ spec:
   ingressClassName: traefik
   tls:
     - hosts:
-        - hani-gppk4q.eastasia.cloudapp.azure.com
+        - hani-gppk4q-jp.japaneast.cloudapp.azure.com
       secretName: hani-web-tls
   rules:
-    - host: hani-gppk4q.eastasia.cloudapp.azure.com
+    - host: hani-gppk4q-jp.japaneast.cloudapp.azure.com
       http:
         paths:
           - path: /

@@ -11,7 +11,7 @@ service:
   spec:
     type: LoadBalancer
   annotations:
-    service.beta.kubernetes.io/azure-dns-label-name: hani-gppk4q
+    service.beta.kubernetes.io/azure-dns-label-name: hani-gppk4q-jp
 
 ports:
   web:

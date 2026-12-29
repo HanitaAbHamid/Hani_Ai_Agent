@@ -71,6 +71,7 @@ module "aks" {
   subnet_id           = module.network.aks_subnet_id
   tenant_id           = var.tenant_id
   vm_size             = var.aks_vm_size
+  zones               = var.aks_zones
   tags                = local.common_tags
 }
 
