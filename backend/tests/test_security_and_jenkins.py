@@ -22,6 +22,33 @@ from app.integrations.jenkins import JenkinsAdapter
 from app.security import decrypt_credentials, encrypt_credentials, hash_password, verify_password
 
 
+class ChatProviderDiagnosticsTests(unittest.TestCase):
+    def test_provider_error_hint_exposes_only_safe_code_and_type(self):
+        response = httpx.Response(
+            403,
+            json={
+                "error": {
+                    "code": "unsupported_country_region_territory",
+                    "type": "access_terminated",
+                    "message": "sensitive provider detail",
+                }
+            },
+        )
+
+        hint = main._provider_error_hint(response)
+
+        self.assertEqual(
+            hint,
+            " (code=unsupported_country_region_territory, type=access_terminated)",
+        )
+        self.assertNotIn("sensitive provider detail", hint)
+
+    def test_provider_error_hint_ignores_untrusted_values(self):
+        response = httpx.Response(403, json={"error": {"code": "do not expose this"}})
+
+        self.assertEqual(main._provider_error_hint(response), "")
+
+
 class SecurityTests(unittest.TestCase):
     def test_credential_ciphertext_round_trips_without_exposing_secret(self):
         secret = "token-that-must-not-be-stored-in-plaintext"

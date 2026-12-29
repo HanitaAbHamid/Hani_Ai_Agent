@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timezone
 
 import httpx
@@ -55,6 +56,23 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 bearer = HTTPBearer(auto_error=False)
+
+
+def _provider_error_hint(response: httpx.Response) -> str:
+    try:
+        body = response.json()
+    except ValueError:
+        return ""
+    if not isinstance(body, dict) or not isinstance(body.get("error"), dict):
+        return ""
+    error = body["error"]
+    details = [
+        f"{field}={error[field]}"
+        for field in ("code", "type")
+        if isinstance(error.get(field), str)
+        and re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", error[field])
+    ]
+    return f" ({', '.join(details)})" if details else ""
 
 
 @app.on_event("startup")
@@ -415,7 +433,11 @@ async def chat(
         log_event(db, user.id, "chat.completion", "failed", conversation_id=conversation.id)
         db.commit()
         if isinstance(exc, httpx.HTTPStatusError):
-            raise HTTPException(status_code=502, detail=f"Chat provider returned HTTP {exc.response.status_code}")
+            hint = _provider_error_hint(exc.response)
+            raise HTTPException(
+                status_code=502,
+                detail=f"Chat provider returned HTTP {exc.response.status_code}{hint}",
+            )
         if isinstance(exc, httpx.TimeoutException):
             raise HTTPException(status_code=504, detail="Chat provider request timed out")
         if isinstance(exc, httpx.RequestError):
