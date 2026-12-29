@@ -134,7 +134,7 @@ For Google Gemini, use this OpenAI-compatible configuration:
 
 ```text
 AI_PROVIDER_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
-AI_MODEL=gemini-2.5-flash
+AI_MODEL=gemini-3.5-flash-lite
 ```
 
 Use a Gemini API key for `AI_PROVIDER_API_KEY`. The AKS deployment workflow applies updated GitHub secrets on its next successful deployment.
