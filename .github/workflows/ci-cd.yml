@@ -140,6 +140,7 @@ jobs:
       - name: Apply application configuration
         env:
           IMAGE_TAG: ${{ github.sha }}
+          DEPLOYMENT_REVISION: ${{ github.run_id }}-${{ github.run_attempt }}
           HANI_DATABASE_URL: ${{ secrets.HANI_DATABASE_URL }}
           HANI_JWT_SECRET: ${{ secrets.HANI_JWT_SECRET }}
           HANI_CREDENTIAL_ENCRYPTION_KEY: ${{ secrets.HANI_CREDENTIAL_ENCRYPTION_KEY }}
@@ -152,13 +153,6 @@ jobs:
         run: |
           set -euo pipefail
           kubectl apply -f infra/kubernetes/app.yaml --dry-run=client >/dev/null
-          sed \
-            -e "s|__ACR_LOGIN_SERVER__|${AZURE_ACR_LOGIN_SERVER}|g" \
-            -e "s|__IMAGE_TAG__|${IMAGE_TAG}|g" \
-            infra/kubernetes/app.yaml | kubectl apply -f -
-          kubectl apply -f infra/kubernetes/tls.yaml
-          kubectl wait --for=condition=Ready certificate/hani-web-tls --namespace hani --timeout=10m
-          kubectl apply -f infra/kubernetes/ingress.yaml
           kubectl create secret generic hani-runtime --namespace hani \
             --from-literal="DATABASE_URL=${HANI_DATABASE_URL}" \
             --from-literal="JWT_SECRET=${HANI_JWT_SECRET}" \
@@ -169,6 +163,14 @@ jobs:
             --from-literal="AI_PROVIDER_API_KEY=${HANI_AI_PROVIDER_API_KEY:-}" \
             --from-literal="AI_MODEL=${HANI_AI_MODEL:-}" \
             --dry-run=client -o yaml | kubectl apply -f -
+          sed \
+            -e "s|__ACR_LOGIN_SERVER__|${AZURE_ACR_LOGIN_SERVER}|g" \
+            -e "s|__IMAGE_TAG__|${IMAGE_TAG}|g" \
+            -e "s|__DEPLOYMENT_REVISION__|${DEPLOYMENT_REVISION}|g" \
+            infra/kubernetes/app.yaml | kubectl apply -f -
+          kubectl apply -f infra/kubernetes/tls.yaml
+          kubectl wait --for=condition=Ready certificate/hani-web-tls --namespace hani --timeout=10m
+          kubectl apply -f infra/kubernetes/ingress.yaml
 
       - name: Wait for workloads to become healthy
         run: |

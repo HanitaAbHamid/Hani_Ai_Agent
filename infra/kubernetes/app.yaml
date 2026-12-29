@@ -26,6 +26,8 @@ spec:
       labels:
         app.kubernetes.io/name: hani-api
         app.kubernetes.io/part-of: hani-ai-agent
+      annotations:
+        hani.ai/deployment-revision: "__DEPLOYMENT_REVISION__"
     spec:
       automountServiceAccountToken: false
       securityContext:
