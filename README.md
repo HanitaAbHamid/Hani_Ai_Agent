@@ -1,5 +1,4 @@
-# Hani AI Agent [link in Azure: https://hani-gppk4q.eastasia.cloudapp.azure.com/]
-
+# Hani AI Agent
 
 ### An AI-powered platform for secure, controlled, and auditable DevOps operations.
 
@@ -13,7 +12,7 @@ It provides two working modes:
 Agent Mode is the primary operational workspace. All controlled writes require explicit approval unless the user has specifically pre-approved that operation.
 
 The platform follows a security-first approach, prioritizing credential protection, least-privilege access, operation authorization, and auditability.
-
+Live Demo: https://hani-gppk4q.eastasia.cloudapp.azure.com/
 ---
 
 ## Key Features
