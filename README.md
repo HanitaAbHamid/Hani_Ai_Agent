@@ -13,7 +13,6 @@ Agent Mode is the primary operational workspace. All controlled writes require e
 
 The platform follows a security-first approach, prioritizing credential protection, least-privilege access, operation authorization, and auditability.
 
-Live Demo: https://hani-gppk4q-jp.japaneast.cloudapp.azure.com/
 ---
 
 ## Key Features
@@ -385,5 +384,7 @@ Designed and developed by Hanita Ab Hamid.
 GitHub: [HanitaAbHamid](https://github.com/HanitaAbHamid)
 
 Repository: [Hani_Ai_Agent](https://github.com/HanitaAbHamid/Hani_Ai_Agent)
+
+Live Demo: https://hani-gppk4q.eastasia.cloudapp.azure.com/  
 
 *An ongoing exploration of AI agents, DevOps automation, secure integrations, and human-controlled infrastructure operations.*
