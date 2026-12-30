@@ -385,6 +385,6 @@ GitHub: [HanitaAbHamid](https://github.com/HanitaAbHamid)
 
 Repository: [Hani_Ai_Agent](https://github.com/HanitaAbHamid/Hani_Ai_Agent)
 
-Live Demo: https://hani-gppk4q.eastasia.cloudapp.azure.com/  
+Live Demo: https://hani-gppk4q-jp.japaneast.cloudapp.azure.com/
 
 *An ongoing exploration of AI agents, DevOps automation, secure integrations, and human-controlled infrastructure operations.*
